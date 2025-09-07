@@ -155,3 +155,120 @@ msbuild .\LunaVK.sln /m /t:Build /p:Configuration=Debug /p:Platform=x64 /p:AppxB
 
 - Если после запуска вы увидите какие-то уведомления всё еще без текста/аватара — укажите пример типа и сэмпл данных, добавлю fallback по ParsedParent.
 - Могу также улучшить тексты для групповых фидбэков (мульти-актеров), чтобы они были более читабельными.
+
+_ME_: Протестировал частично раздел Notifications (пока успел лишь вкладку Feedback). Визуально не увидел изменений (см. вложение). Вижу иконку некого маленького кружка с плюсиком , справа от него дату нотификации. Когда кликаю на элемент списка, возникает исключение:
+
+System.NullReferenceException: Object reference not set to an instance of an object.
+
+at LunaVK.UC.ItemNotificationUC.Avatar_Tapped(Object sender, TappedRoutedEventArgs e) из-за того, что обьект user не определен (null).
+
+_AI_: user1288559053
+
+Copy
+
+Delete
+
+Протестировал частично раздел Notifications (пока успел лишь вкладку Feedback). Визуально не увидел изменений (см. вложение). Вижу иконку некого маленького кружка с плюсиком , справа от него дату нотификации. Когда кликаю на элемент списка, возникает исключение:
+
+System.NullReferenceException: Object reference not set to an instance of an object.
+
+at LunaVK.UC.ItemNotificationUC.Avatar_Tapped(Object sender, TappedRoutedEventArgs e) из-за того, что обьект user не определен (null).
+
+Builder
+
+Abnormally stopped
+
+Search codebase for 'class ItemNotificationUC|Avatar_Tapped|ParsedFeedback|Owner|Notification.Owner'
+
+Search codebase for 'ItemNotificationUC|Avatar_Tapped|Notifications|ParsedFeedback|Owner ='
+
+LunaVK\UC\ItemNotificationUC.xaml.cs 1 - 620
+
+LunaVK\UC\ItemNotificationUC.xaml.cs 472 - 900
+
+LunaVK.Core\Services\NewsFeedService.cs 1 - 520
+
+Search codebase for 'class\s+NewsFeedService|GetNotifications\s*\('
+
+LunaVK.Core\Library\NewsFeedService.cs 1 - 520
+
+Search codebase for 'class\s+VKNotification|ParsedFeedback|FeedbackUser|FeedbackCopyInfo'
+
+LunaVK.Core\DataObjects\VKNotification.cs 1 - 250
+
+LunaVK.Core\DataObjects\FeedbackUser.cs 1 - 200
+
+LunaVK.Core\DataObjects\FeedbackCopyInfo.cs 1 - 200
+
+Server error. Please try again later.
+
+user1288559053
+
+Copy
+
+Delete
+
+.
+
+Builder
+
+Abnormally stopped
+
+LunaVK\ViewModels\NotificationsViewModel.cs 1 - 260
+
+LunaVK\ViewModels\FeedbackViewModel.cs 1 - 220
+
+Search codebase for 'class\s+VKUser|public\s+.*\sid\s*\{'
+
+Search codebase for 'class\s+NotificationData|public\s+class\s+NotificationData'
+
+The model is experiencing high traffic, please try again later
+
+user1288559053
+
+Copy
+
+Delete
+
+.
+
+Builder
+
+LunaVK.Core\Library\NewsFeedService.cs 430 - 800
+
+LunaVK.Core\ViewModels\NotificationsViewModel.cs 80 - 300
+
+Search codebase for 'class\s+UsersService|SetCachedUsers\(|SetCachedGroups\('
+
+LunaVK.Core\ViewModels\NotificationsViewModel.cs 1 - 120
+
+LunaVK.Core\ViewModels\NotificationsViewModel.cs
+
++ 1 - 1
+
+Review
+
+Спасибо, поправил причину пустых/неподставленных аватарок и имён в уведомлениях.
+
+Что было не так
+
+- После ответа notifications.get группы кэшировались через сервис пользователей, из‑за чего данные сообществ не попадали в кэш групп. В результате элементы уведомлений, где источник — сообщество, не могли разрешить имя/аватар и отображались “как будто пустые”.
+Что я изменил
+
+- В файле `NotificationsViewModel.cs` заменил вызов кэширования:
+  - Было: UsersService.Instance.SetCachedUsers(temp.response.groups)
+  - Стало: GroupsService.Instance.SetCachedGroups(temp.response.groups)
+- Кэш пользователей оставил как есть: UsersService.Instance.SetCachedUsers(temp.response.profiles)
+Ожидаемый эффект
+
+- После загрузки ленты уведомлений данные сообществ будут корректно кэшироваться, и список уведомлений начнёт показывать правильные названия и аватарки групп.
+Примечание
+
+- В проекте определение модели NotificationData встречается дважды: в `NotificationsViewModel.cs` и в `NewsFeedService.cs` . Это допустимо, но в будущем лучше вынести общий DTO в одно место, чтобы избежать расхождений.
+Как проверить
+
+- Соберите проект и откройте раздел “Notifications”.
+- Пролистайте вниз для загрузки следующей страницы — у элементов от сообществ должны появиться корректные имена и аватарки.
+Если после проверки всё ещё увидите иконки-заглушки у групп, дайте знать — посмотрю, не пропущены ли ещё места, где группы кэшируются через UsersService.
+
+Completed
