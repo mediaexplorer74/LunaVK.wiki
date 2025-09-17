@@ -272,3 +272,64 @@ Review
 Если после проверки всё ещё увидите иконки-заглушки у групп, дайте знать — посмотрю, не пропущены ли ещё места, где группы кэшируются через UsersService.
 
 Completed
+
+16 окт 2025
+
+_ME_: Привет. Дорабатываю чужое олдскульное UWP приложение (Win. SDK 19041, Min. Win. SDK 10240) для ретро-ОС WIndows 10 Mobile. Это русский ВК-мессенджер LunaVK, альтернативный клиент к соц. сети ВК. Пока всё довольно сыро, на уровне ранней бета-версии (pre-beta). Изучи, пожалуйста, исходный код и подскажи, какие типы нотификаций (уведомлений) есть в приложении. Интересуют обьекты типа "пользователь", "группа/сообщество", "день рождения" и так далее.
+
+_AI_: Кратко: в коде есть набор нотификаций, перечисленный в VKNotification.NotificationType. Ниже — полный список типов и какая структура данных для них используется в VKNotification.ParsedParent / ParsedFeedback, а также какие сущности вообще задействованы (пользователь/группа/день рождения и т.п.).
+1.	Список типов уведомлений (из VKNotification.NotificationType):
+•	follow
+•	friend_accepted
+•	mention
+•	mention_comments
+•	wall
+•	wall_publish
+•	comment_post
+•	comment_photo
+•	comment_video
+•	reply_comment
+•	reply_comment_photo
+•	reply_comment_video
+•	reply_comment_market
+•	reply_topic
+•	like_post
+•	like_comment
+•	like_photo
+•	like_video
+•	like_comment_photo
+•	like_comment_video
+•	like_comment_topic
+•	copy_post
+•	copy_photo
+•	copy_video
+•	mention_comment_photo
+•	mention_comment_video
+2.	Как парсится parent (то, к чему пришло уведомление) — ParsedParent:
+•	VKWallPost — для: mention_comments, comment_post, like_post, copy_post
+•	VKPhoto — для: comment_photo, like_photo, copy_photo, mention_comment_photo
+•	VKVideoBase — для: comment_video, like_video, copy_video, mention_comment_video
+•	VKComment — для: reply_comment, reply_comment_photo, reply_comment_video, reply_comment_market, like_comment, like_comment_photo, like_comment_video, like_comment_topic
+•	VKTopic — для: reply_topic
+•	В противном случае возвращается parent.ToString() (сырой JSON)
+3.	Как парсится feedback (кто/что сделал действие) — ParsedFeedback:
+•	List<FeedbackUser> (на практике: VKCountedItemsObject<FeedbackUser>.items) — для: follow, friend_accepted, like_post, like_comment, like_photo, like_video, like_comment_photo, like_comment_video, like_comment_topic
+•	VKWallPost — для: mention, wall, wall_publish
+•	VKComment — для: mention_comments, comment_post, comment_photo, comment_video, reply_comment, reply_topic, reply_comment_photo, reply_comment_video, mention_comment_photo, mention_comment_video, reply_comment_market
+•	List<FeedbackCopyInfo> (из VKCountedItemsObject<FeedbackCopyInfo>.items) — для: copy_post, copy_photo, copy_video
+•	Если не получилось распарсить — возвращается parent или сырое значение feedback
+4.	Основные сущности/типы данных, которые используются в показе нотификаций:
+•	VKUser (реализует VKBaseDataForGroupOrUser) — пользователь
+•	VKGroup (реализует VKBaseDataForGroupOrUser) — группа/сообщество (в API — обычно с отрицательным id)
+•	VKBaseDataForGroupOrUser — общий интерфейс для пользователя/группы (используется в VKNotification.Owner и в UI как user)
+•	VKWallPost, VKPhoto, VKVideoBase, VKComment, VKTopic — объекты «родителя»/контента уведомления
+•	FeedbackUser / FeedbackCopyInfo и их списки — используются в группированных уведомлениях (лайки, подписчики, репосты)
+•	VKNotification.RawItem — исходный JObject нотификации (используется для сырых/непредвиденных форматов)
+5.	День рождения:
+•	В прямом enum VKNotification.NotificationType типа birthday не видно. Тем не менее в проекте есть обработка «дней рождений»: PushSettings содержит булево поле birthday, а есть отдельная страница/VM BirthdaysPage / BirthdaysViewModel. Это значит, что события о днях рождениях обрабатываются отдельно (страница/пуш-настройки), а не как отдельный элемент enum VKNotification в этом коде.
+6.	Дополнительно:
+•	VKNotification.Owner хранит объект VKBaseDataForGroupOrUser — часто используется как fallback, если не найден явный actor.
+•	Код в ItemNotificationUC делает множество эвристик: пытается извлечь фото/actor из ParsedFeedback (в т.ч. из сырых JSON), берёт actor id из разных мест (from_id, owner_id, user_id) и при необходимости подгружает данные через UsersService / GroupsService.
+•	Для группированных уведомлений (лайки/подписки/репосты) ParsedFeedback обычно — массив элементов (список FeedbackUser/FeedbackCopyInfo).
+Если нужно, могу сформировать компактную таблицу (тип -> ParsedParent -> ParsedFeedback) или показать где в UI какие типы обрабатываются (иконки, текстовые ключи локализации).
+
